@@ -55,9 +55,44 @@ fn main() {
     // --- Round 2: reuse the same arena memory --------------------------------
     run_round(&arena);
 
+    arena.reset();
+    println!("\n-- arena reset again --\n");
+
+    // --- Bonus: allocate multiple different types in ONE allocation ----------
+    alloc_many_at_once(&arena);
+
     // When `arena` goes out of scope its backing chunks are returned to the
     // system allocator. (Plain `alloc`'d values still won't have Drop run;
     // only `bumpalo::boxed::Box` values do — see `Resource` below.)
+}
+
+/// Each `alloc` call allocates exactly one value, so there's no single call
+/// that hands back several *separate* typed references. But you can group
+/// several different types into one tuple (or struct) and allocate that in a
+/// single bump, then split off a `&mut` to each field. One allocation, many
+/// types.
+fn alloc_many_at_once(arena: &Bump) {
+    // A single allocation holding an i32, a Particle, and a [u8; 4].
+    let bundle: &mut (i32, Particle, [u8; 4]) = arena.alloc((
+        7,
+        Particle { x: 0.0, y: 0.0, vx: 2.0, vy: 2.0 },
+        [1, 2, 3, 4],
+    ));
+    println!("one allocation, three types (before) = {:?}", bundle);
+
+    // Split into independent &mut references to each field. The borrow checker
+    // allows this because the fields are disjoint parts of the same value.
+    let (count, particle, bytes) = bundle;
+
+    // Mutate each one independently.
+    *count += 100;
+    particle.step(0.5);
+    bytes.iter_mut().for_each(|b| *b += 10);
+
+    println!("count    = {}", count);
+    println!("particle = {:?}", particle);
+    println!("bytes    = {:?}", bytes);
+    println!("allocated_bytes (single bundle alloc) = {}", arena.allocated_bytes());
 }
 
 /// Allocate several different types in `arena`, use and mutate them, then let
