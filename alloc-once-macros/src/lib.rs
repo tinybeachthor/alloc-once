@@ -44,10 +44,16 @@ pub fn alloc_once(input: TokenStream) -> TokenStream {
 
     let expanded = quote! {
         {
-            let __alloc_once_arena = ::alloc_once::__private::Bump::new();
-            // One allocation; the tuple's size and alignment are fixed at compile time.
-            // The trailing comma keeps the single-value case a 1-tuple `(v,)`.
-            let __alloc_once_ptr: *mut _ = __alloc_once_arena.alloc(( #(#values,)* ));
+            // Build the bundle first. The trailing comma keeps the single-value
+            // case a 1-tuple `(v,)`.
+            let __alloc_once_value = ( #(#values,)* );
+            // Size the arena to hold exactly this bundle and nothing more. For a
+            // sized tuple this is a compile-time constant, so the arena allocates
+            // a single chunk of precisely the bytes needed.
+            let __alloc_once_cap = ::core::mem::size_of_val(&__alloc_once_value);
+            let __alloc_once_arena =
+                ::alloc_once::__private::Bump::with_capacity(__alloc_once_cap);
+            let __alloc_once_ptr: *mut _ = __alloc_once_arena.alloc(__alloc_once_value);
             unsafe { ::alloc_once::AllocOnce::__from_parts(__alloc_once_arena, __alloc_once_ptr) }
         }
     };
