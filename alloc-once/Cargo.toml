@@ -11,5 +11,5 @@ keywords = ["bump", "arena", "allocator", "bumpalo", "macro"]
 categories = ["memory-management", "rust-patterns"]
 
 [dependencies]
-alloc-once-macros = { path = "../alloc-once-macros", version = "0.1.0" }
+alloc-once-macros = { path = "../alloc-once-macros", version = "0.1.0-rc.1" }
 bumpalo = "3"
