@@ -1,0 +1,8 @@
+[package]
+name = "alloc-once"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+alloc-once-macros = { path = "../alloc-once-macros" }
+bumpalo = "3"
