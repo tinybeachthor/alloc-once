@@ -65,3 +65,7 @@ cargo test             # unit tests + doctests
   bookkeeping; the guarantee is that the bundle fits in the first chunk with no second allocation.
 - **Lifetime is the guard's.** All references borrow from the guard, so the guard must outlive them
   (the borrow checker enforces this).
+
+## License
+
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE) at your option.

@@ -1,8 +1,15 @@
 [package]
 name = "alloc-once"
-version = "0.1.0"
-edition = "2021"
+description = "Allocate several different-typed values in one bump allocation, returned as a self-owning guard."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/alloc-once"
+keywords = ["bump", "arena", "allocator", "bumpalo", "macro"]
+categories = ["memory-management", "rust-patterns"]
 
 [dependencies]
-alloc-once-macros = { path = "../alloc-once-macros" }
+alloc-once-macros = { path = "../alloc-once-macros", version = "0.1.0" }
 bumpalo = "3"

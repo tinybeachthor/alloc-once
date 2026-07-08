@@ -1,12 +1,16 @@
 [package]
 name = "alloc-once-macros"
-version = "0.1.0"
-edition = "2021"
+description = "Procedural macro implementation detail of the `alloc-once` crate."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["bump", "arena", "macro", "proc-macro", "bumpalo"]
+categories = ["rust-patterns"]
 
 [lib]
 proc-macro = true
 
 [dependencies]
-syn = { version = "2", features = ["full"] }
+syn = { version = "2", default-features = false, features = ["full", "parsing", "printing", "proc-macro"] }
 quote = "1"
-proc-macro2 = "1"
