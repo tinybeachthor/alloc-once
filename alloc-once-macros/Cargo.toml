@@ -14,3 +14,4 @@ proc-macro = true
 [dependencies]
 syn = { version = "2", default-features = false, features = ["full", "parsing", "printing", "proc-macro"] }
 quote = "1"
+proc-macro2 = "1"
