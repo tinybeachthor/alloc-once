@@ -5,17 +5,23 @@
 //! procedural macro and provides the [`AllocOnce`] guard the macro expands into.
 //! Callers never name bumpalo themselves.
 //!
+//! Each value is given a name. The macro expands to statements that bring those
+//! names into scope as `&mut` references into the arena — no separate
+//! destructure, and no guard to name (a hidden binding owns the arena):
+//!
 //! ```
 //! use alloc_once::alloc_once;
 //!
-//! let mut guard = alloc_once!(1i32, [10u8, 20, 30], "hello");
-//! let (n, bytes, s) = &mut *guard;   // independent &mut to each field
-//! *n += 41;
-//! bytes[0] = 99;
-//! assert_eq!(*n, 42);
-//! assert_eq!(bytes[0], 99);
-//! assert_eq!(*s, "hello");
-//! // `guard` drops here: it runs the values' destructors, then frees the arena.
+//! alloc_once!(
+//!     n = 1i32;
+//!     bytes = [10u8, 20, 30];
+//!     s = "hello";
+//! );
+//! *n += 41;      // n:     &mut i32
+//! bytes[0] = 99; // bytes: &mut [u8; 3]
+//! assert_eq!((*n, bytes[0], *s), (42, 99, "hello"));
+//! // At the end of the scope the hidden guard drops: it runs the values'
+//! // destructors, then frees the arena.
 //! ```
 
 // The `alloc_once!` expansion refers to this crate by its absolute path
@@ -36,9 +42,12 @@ pub mod __private {
 
 /// Owns a bump arena and the single value allocated inside it.
 ///
-/// Access the value through `Deref`/`DerefMut` (`&*guard` / `&mut *guard`). When
-/// the guard is dropped it runs the value's destructor and then frees the arena —
-/// unlike a raw `bumpalo::Bump::alloc`, whose values are never dropped.
+/// The value is the tuple the [`alloc_once!`] macro builds from the named
+/// fields; the macro keeps the guard under a hidden binding and hands out a
+/// `&mut` to each field. Access the value through `Deref`/`DerefMut` (`&*guard`
+/// / `&mut *guard`). When the guard is dropped it runs the value's destructor
+/// and then frees the arena — unlike a raw `bumpalo::Bump::alloc`, whose values
+/// are never dropped.
 ///
 /// Construct one with the [`alloc_once!`] macro rather than by hand.
 pub struct AllocOnce<T> {
@@ -102,25 +111,47 @@ mod tests {
 
     #[test]
     fn single_value() {
-        let mut g = alloc_once!(1u8);
-        let (only,) = &mut *g;
+        alloc_once!(only = 1u8;);
         *only += 1;
         assert_eq!(*only, 2);
     }
 
     #[test]
     fn many_different_types() {
-        let mut g = alloc_once!(1i32, [10u8, 20, 30], "hello");
-        let (n, bytes, s) = &mut *g;
+        alloc_once!(
+            n = 1i32;
+            bytes = [10u8, 20, 30];
+            s = "hello";
+        );
         *n += 41;
         bytes[0] = 99;
         assert_eq!((*n, bytes[0], *s), (42, 99, "hello"));
     }
 
     #[test]
+    fn hidden_guard_does_not_collide_with_caller() {
+        // The macro's guard binding is hygienic: a caller variable that happens
+        // to share its internal name is untouched, and stacked invocations keep
+        // their earlier borrows alive.
+        let __alloc_once_guard = 7u8;
+        alloc_once!(a = 1u8;);
+        alloc_once!(b = 2u8;);
+        *a += 10;
+        *b += 20;
+        assert_eq!((__alloc_once_guard, *a, *b), (7, 11, 22));
+    }
+
+    #[test]
+    fn trailing_semicolon_optional() {
+        alloc_once!(a = 1u8; b = 2u8);
+        assert_eq!((*a, *b), (1, 2));
+    }
+
+    #[test]
     fn drops_value_when_guard_drops() {
         // A value whose Drop flips a shared flag, proving the guard runs
-        // destructors (a raw bump allocation would not).
+        // destructors (a raw bump allocation would not). The hidden guard drops
+        // at the end of the block, so open one explicitly to observe it.
         struct Flag(Rc<Cell<bool>>);
         impl Drop for Flag {
             fn drop(&mut self) {
@@ -129,9 +160,11 @@ mod tests {
         }
 
         let dropped = Rc::new(Cell::new(false));
-        let guard = alloc_once!(Flag(Rc::clone(&dropped)));
-        assert!(!dropped.get());
-        drop(guard);
+        {
+            alloc_once!(flag = Flag(Rc::clone(&dropped)););
+            let _ = &flag;
+            assert!(!dropped.get());
+        }
         assert!(dropped.get());
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "alloc-once"
-description = "Allocate several different-typed values in one bump allocation, returned as a self-owning guard."
+description = "Allocate several named, different-typed values in one bump allocation, bound as standalone &mut variables."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,5 +11,5 @@ keywords = ["bump", "arena", "allocator", "bumpalo", "macro"]
 categories = ["memory-management", "rust-patterns"]
 
 [dependencies]
-alloc-once-macros = { path = "../alloc-once-macros", version = "0.1.0-rc.1" }
+alloc-once-macros = { path = "../alloc-once-macros", version = "0.1.0-rc.2" }
 bumpalo = "3"
