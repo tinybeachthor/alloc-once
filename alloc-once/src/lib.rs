@@ -129,6 +129,19 @@ mod tests {
     }
 
     #[test]
+    fn hidden_guard_does_not_collide_with_caller() {
+        // The macro's guard binding is hygienic: a caller variable that happens
+        // to share its internal name is untouched, and stacked invocations keep
+        // their earlier borrows alive.
+        let __alloc_once_guard = 7u8;
+        alloc_once!(a = 1u8;);
+        alloc_once!(b = 2u8;);
+        *a += 10;
+        *b += 20;
+        assert_eq!((__alloc_once_guard, *a, *b), (7, 11, 22));
+    }
+
+    #[test]
     fn trailing_semicolon_optional() {
         alloc_once!(a = 1u8; b = 2u8);
         assert_eq!((*a, *b), (1, 2));

@@ -80,11 +80,17 @@ pub fn alloc_once(input: TokenStream) -> TokenStream {
     let names = fields.iter().map(|f| &f.name);
     let values = fields.iter().map(|f| &f.value);
 
+    // The guard binding outlives the generated block and so lands in the caller's
+    // scope. A `mixed_site` span gives it the macro's own hygiene context: the two
+    // references below resolve to each other, but caller code — even a variable
+    // literally named `__alloc_once_guard` — can neither see nor collide with it.
+    let guard = Ident::new("__alloc_once_guard", proc_macro2::Span::mixed_site());
+
     let expanded = quote! {
         // A guard under a hidden name owns the arena for the rest of the scope,
         // keeping the backing memory alive while the `&mut` bindings below borrow
-        // into it. The obscure name avoids colliding with caller variables.
-        let mut __alloc_once_guard = {
+        // into it.
+        let mut #guard = {
             // Build the bundle first. The trailing comma keeps the single-field
             // case a 1-tuple `(v,)`.
             let __alloc_once_value = ( #(#values,)* );
@@ -100,7 +106,7 @@ pub fn alloc_once(input: TokenStream) -> TokenStream {
         // Deref to the tuple and destructure into one `&mut` per field. Match
         // ergonomics makes each binding a `&mut`, and the borrow checker allows
         // it because the fields are disjoint.
-        let ( #(#names,)* ) = &mut *__alloc_once_guard;
+        let ( #(#names,)* ) = &mut *#guard;
     };
 
     expanded.into()
