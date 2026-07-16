@@ -1,19 +1,19 @@
 # alloc-once
 
-Allocate several values of **different types** in a **single** bump allocation, and get back a
-guard that owns the memory and frees it (running destructors) when it drops.
+Allocate several **named** values of **different types** in a **single** bump allocation. Each name
+comes into scope as a `&mut` into that allocation, and the memory is freed (running destructors)
+when the scope ends.
 
 ```rust
 use alloc_once::alloc_once;
 
-let mut guard = alloc_once!(
-    7i32,
-    [1u8, 2, 3, 4],
-    "hello",
+// Names, `;`-separated. This brings count, bytes, and label into scope.
+alloc_once!(
+    count = 7i32;
+    bytes = [1u8, 2, 3, 4];
+    label = "hello";
 );
 
-// Deref to the tuple, then destructure into independent &mut references.
-let (count, bytes, label) = &mut *guard;
 *count += 100;
 bytes[0] = 99;
 
@@ -21,23 +21,28 @@ assert_eq!(*count, 107);
 assert_eq!(bytes[0], 99);
 assert_eq!(*label, "hello");
 
-// `guard` drops here: it runs each value's destructor, then frees the arena.
+// At the end of the enclosing scope the arena is freed, after running each
+// value's destructor.
 ```
 
-No arena to thread through your code, no [`bumpalo`](https://docs.rs/bumpalo) in your dependency
-list — `alloc_once!` hides all of it.
+No arena to thread through your code, no guard to destructure, no
+[`bumpalo`](https://docs.rs/bumpalo) in your dependency list — `alloc_once!` hides all of it.
 
 ## How it works
 
-`alloc_once!(a, b, c)` packs the values into one tuple `(a, b, c)`, creates a bumpalo arena sized
-to **exactly** the bytes that tuple needs (`Bump::with_capacity(size_of_val(&tuple))`), allocates
-the tuple in a single bump, and returns an `AllocOnce<T>` guard.
+`alloc_once!(a = va; b = vb; c = vc;)` packs the values into one tuple `(va, vb, vc)`, creates a
+bumpalo arena sized to **exactly** the bytes that tuple needs
+(`Bump::with_capacity(size_of_val(&tuple))`), allocates the tuple in a single bump, and expands to
+statements that bind each name to a `&mut` field of the tuple.
 
 - **One allocation, exact size.** The tuple layout is fixed at compile time, so the arena reserves
   a single chunk of precisely the needed bytes.
-- **A guard that owns the arena.** `AllocOnce<T>` derefs to the tuple (`&*guard` / `&mut *guard`).
-  When it drops it runs the value's destructor and *then* frees the arena — unlike a raw
-  `Bump::alloc`, whose values are never dropped.
+- **Named `&mut` bindings.** The macro is a statement, not an expression: it introduces the names
+  directly, borrowing into the arena, so there is no guard to name or destructure.
+- **A hidden guard owns the arena.** A hygienic binding you can't see holds the arena for the rest
+  of the scope; when it drops it runs each value's destructor and *then* frees the arena — unlike a
+  raw `Bump::alloc`, whose values are never dropped. Wrap the call in a `{ }` block to bound that
+  lifetime explicitly.
 - **bumpalo stays hidden.** You depend only on `alloc-once`; the macro expands to paths inside this
   crate, so your code and `Cargo.toml` never mention bumpalo.
 
@@ -45,8 +50,10 @@ the tuple in a single bump, and returns an `AllocOnce<T>` guard.
 
 - **Exact capacity is a request.** bumpalo may round the underlying chunk up slightly for its own
   bookkeeping; the guarantee is that the bundle fits in the first chunk with no second allocation.
-- **Lifetime is the guard's.** All references borrow from the guard, so the guard must outlive them
-  (the borrow checker enforces this).
+- **Lifetime is the enclosing scope's.** The names borrow from the hidden guard, which lives until
+  the end of the scope; use a `{ }` block if you need the memory freed sooner.
+- **Statement, not expression.** Invoke `alloc_once!` on its own; you can't write
+  `let x = alloc_once!(...)`.
 
 ## License
 
