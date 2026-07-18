@@ -6,7 +6,7 @@
 //! fixed at compile time), brings each name into scope as a `&mut` into that
 //! allocation, and keeps the backing arena alive under a hidden guard.
 
-use alloc_once::alloc_once;
+use alloc_once::{alloc_once, PreString};
 
 #[derive(Debug)]
 struct Particle {
@@ -68,4 +68,36 @@ fn main() {
         println!("-- leaving scope --");
     }
     println!("-- scope left, memory freed --");
+
+    // --- PreString inside alloc_once! ----------------------------------------
+    // A PreString is just an owned value, so it drops straight into an
+    // alloc_once! bundle: the struct (with its own reserved buffer) is packed
+    // into the outer arena, and `label` comes into scope as a `&mut PreString`.
+    // Same idea nested twice — reserve once in a bump arena — and still no
+    // bumpalo in sight.
+    println!();
+    {
+        alloc_once!(
+            label = PreString::with_capacity(16);
+        );
+
+        label.push_str("cache:");
+        label.push_str("hot");
+        println!(
+            "label = {label:?} | len {} | cap {} | spilled {}",
+            label.len(),
+            label.capacity(),
+            label.is_spilled(),
+        );
+
+        // Push past the reserved 16 bytes: the PreString transparently moves its
+        // contents to a heap String, even though it lives inside the outer arena.
+        label.push_str("-and-then-some-much-longer-suffix");
+        println!(
+            "label = {label:?} | len {} | cap {} | spilled {}",
+            label.len(),
+            label.capacity(),
+            label.is_spilled(),
+        );
+    }
 }
