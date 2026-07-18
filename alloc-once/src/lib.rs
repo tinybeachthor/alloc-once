@@ -23,6 +23,10 @@
 //! // At the end of the scope the hidden guard drops: it runs the values'
 //! // destructors, then frees the arena.
 //! ```
+//!
+//! The same "reserve backing storage once in a bump arena" idea also powers
+//! [`PreString`], a growable string that pre-allocates its capacity in an arena
+//! and transparently spills to a heap `String` only once it overflows.
 
 // The `alloc_once!` expansion refers to this crate by its absolute path
 // (`::alloc_once::...`). That resolves fine in downstream crates, but inside this
@@ -31,6 +35,9 @@
 extern crate self as alloc_once;
 
 pub use alloc_once_macros::alloc_once;
+
+mod pre_string;
+pub use pre_string::PreString;
 
 /// Implementation details referenced by the [`alloc_once!`] expansion.
 ///
